@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Power Down Challenge</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Single dark kiosk look: full-screen 3D stage, HUD overlays on top, screens as centred panels */
+:root{
+  --bg:#0c1413; --panel:rgba(18,31,29,.92); --panel2:#1b2c2a; --fg:#eaf2ef; --muted:#93a9a3; --line:#2a3d3a;
+  --accent:#7cc3b2; --amber:#f0b44c; --red:#ef6a5a; --green:#6fd39a;
+  --display:"Bricolage Grotesque","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --body:"Figtree","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{position:relative;height:100%;width:100%;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:600 16px var(--body);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 18px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0c1413;font-weight:700}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(8,14,13,.55);overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px;width:min(640px,100%);display:flex;flex-direction:column;gap:16px;backdrop-filter:blur(6px)}
+.eyebrow{font:700 12px var(--mono);letter-spacing:.12em;color:var(--accent);text-transform:uppercase}
+h1{font:800 clamp(34px,6vw,56px)/1 var(--display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;text-wrap:balance}
+p{margin:0;color:var(--muted);line-height:1.5;font-size:17px}
+label{font:600 13px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+input{font:600 22px var(--body);color:var(--fg);background:#0f1c1a;border:1px solid var(--line);border-radius:12px;padding:14px 16px;width:100%;box-sizing:border-box}
+.err{color:var(--red);font-size:14px;min-height:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spread{justify-content:space-between}
+.big{font-size:20px;padding:16px 26px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fact{background:#0f1c1a;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.fact b{display:block;font:700 26px var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+.fact span{font:600 12px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 14px var(--body);background:rgba(240,180,76,.14);color:var(--amber);border:1px solid rgba(240,180,76,.4);border-radius:999px;padding:6px 12px}
+ol.lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:r}
+ol.lb li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#0f1c1a;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:18px;counter-increment:r}
+ol.lb li::before{content:counter(r);font:700 18px var(--mono);color:var(--muted)}
+ol.lb li:first-child{border-color:var(--accent)}
+ol.lb li:first-child::before{color:var(--accent)}
+ol.lb li.me{background:rgba(124,195,178,.16)}
+ol.lb .sc{font:700 20px var(--mono);font-variant-numeric:tabular-nums}
+ol.lb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.lb small{display:block;color:var(--muted);font-size:12px}
+.logo{display:block;height:auto;width:auto}
+.logo.start{height:56px}
+.logo.board{height:84px}
+.logo.res{height:34px}
+.hudlogo{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));inset-inline-start:14px;height:34px;opacity:.9;pointer-events:none}
+.lang{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-end:14px;z-index:5;font-size:14px;padding:8px 14px}
+.gear{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));inset-inline-start:14px;z-index:5;font-size:13px;padding:8px 12px;opacity:.55}
+/* HUD */
+#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#hud>*{pointer-events:auto}
+.top{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.meter{flex:1;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.meter .nums{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.meter .now{font:700 clamp(30px,5vw,46px)/1 var(--mono);font-variant-numeric:tabular-nums}
+.meter .tg{font:600 15px var(--mono);color:var(--muted)}
+.bar{position:relative;height:16px;border-radius:999px;background:#0f1c1a;border:1px solid var(--line);overflow:hidden}
+.bar i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:999px;background:var(--red);transition:width .25s,background .25s}
+.bar em{position:absolute;inset-block:-4px;width:3px;background:var(--fg)}
+.status{font:600 15px var(--body);color:var(--muted)}
+.timer{width:104px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.timer b{font:700 38px/1 var(--mono);font-variant-numeric:tabular-nums}
+.timer span{font:600 11px var(--mono);color:var(--muted);letter-spacing:.08em}
+.timer.low b{color:var(--red)}
+.scn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 16px;max-width:360px;display:flex;flex-direction:column;gap:6px}
+.scn b{font:700 18px var(--display)}
+.bottom{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.bottom button{min-width:150px}
+.hint{font:500 14px var(--body);color:var(--muted);text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;align-self:center}
+.toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--red);color:#1a0b08;font:700 18px var(--body);padding:12px 20px;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 min(40vw,220px)/1 var(--display);color:var(--fg);text-shadow:0 8px 40px rgba(0,0,0,.6);pointer-events:none}
+.brk{display:flex;flex-direction:column;gap:6px;font-size:17px}
+.brk div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.brk b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.total{font:800 64px/1 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.boardwrap{width:min(900px,100%)}
+.boardwrap h1{font-size:clamp(36px,5vw,64px)}
+.boardwrap ol.lb li{font-size:clamp(18px,2.4vw,28px);padding:14px 20px}
+.boardwrap ol.lb .sc{font-size:clamp(20px,2.6vw,30px)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:8px 12px;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#0c1413;border-color:var(--accent)}
+[dir="rtl"] .meter .now,[dir="rtl"] .timer b,[dir="rtl"] .total{direction:ltr}
+@media (max-width:620px){.scn{max-width:none;flex-basis:100%}.timer{width:84px}.card{padding:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="3D room with devices you can switch off"></canvas>
+
+  <button class="lang" id="langBtn" type="button">العربية</button>
+
+  <div id="hud" hidden>
+    <div class="top">
+      <div class="scn"><span class="eyebrow" data-t="scenario"></span><b id="hScn"></b><div class="chips" id="hKeep"></div></div>
+      <div class="meter">
+        <div class="nums"><div><div class="status" data-t="now"></div><div class="now" id="hNow">0 W</div></div><div class="tg"><span data-t="target"></span> <b id="hTarget"></b></div></div>
+        <div class="bar"><i id="hBar"></i><em id="hMark"></em></div>
+        <div class="status" id="hStatus"></div>
+      </div>
+      <div class="timer" id="hTimer"><b id="hTime">60</b><span data-t="time"></span></div>
+    </div>
+    <div class="hint" data-t="tapHint"></div>
+    <img class="hudlogo logo" alt="LK">
+    <div class="bottom">
+      <button type="button" id="undoBtn" data-t="reset"></button>
+      <button type="button" class="primary big" id="confirmBtn" data-t="confirm" disabled></button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="count" id="count" hidden></div>
+
+  <div class="screen" id="sStart">
+    <div class="card">
+      <div class="row spread"><img class="logo start" alt="LK"><span class="eyebrow">KOC exhibition</span></div>
+      <h1 data-t="title"></h1>
+      <p data-t="tag"></p>
+      <label for="pname" data-t="name"></label>
+      <input id="pname" maxlength="24" autocomplete="off">
+      <div class="err" id="nameErr" role="alert"></div>
+      <div class="row"><button type="button" class="primary big" id="startBtn" data-t="start"></button></div>
+      <div class="row spread"><b data-t="top"></b><span class="status" id="countPlayers"></span></div>
+      <ol class="lb" id="lbStart"></ol>
+    </div>
+  </div>
+
+  <div class="screen" id="sBrief" hidden>
+    <div class="card">
+      <div class="eyebrow" data-t="scenario"></div>
+      <h2 id="bTitle"></h2>
+      <p id="bText"></p>
+      <div class="facts">
+        <div class="fact"><span data-t="startLoad"></span><b id="bStart"></b></div>
+        <div class="fact"><span data-t="target"></span><b id="bTarget" style="color:var(--accent)"></b></div>
+        <div class="fact"><span data-t="time"></span><b id="bTime"></b></div>
+      </div>
+      <label data-t="keep"></label>
+      <div class="chips" id="bKeep"></div>
+      <div class="row"><button type="button" class="primary big" id="goBtn" data-t="go"></button></div>
+    </div>
+  </div>
+
+  <div class="screen" id="sResult" hidden>
+    <div class="card">
+      <div class="row spread"><div class="eyebrow" id="rEyebrow"></div><img class="logo res" alt="LK"></div>
+      <h2 id="rTitle"></h2>
+      <div class="row spread"><div><label data-t="score"></label><div class="total" id="rScore">0</div></div><div style="text-align:end"><label data-t="rank"></label><div class="total" id="rRank" style="color:var(--fg)">#1</div></div></div>
+      <div class="brk" id="rBrk"></div>
+      <p id="rBest"></p>
+      <ol class="lb" id="lbResult"></ol>
+      <div class="row"><button type="button" class="primary big" id="nextBtn" data-t="next"></button></div>
+    </div>
+  </div>
+
+  <div class="screen" id="sBoard" hidden>
+    <div class="card boardwrap">
+      <div class="row spread"><img class="logo board" alt="LK"><span class="eyebrow">KOC exhibition</span></div>
+      <h1 data-t="boardTitle"></h1>
+      <div class="row spread"><p data-t="tag"></p><span class="status" id="countPlayers2"></span></div>
+      <ol class="lb" id="lbBoard"></ol>
+    </div>
+  </div>
+
+  <div class="screen" id="sSettings" hidden>
+    <div class="card">
+      <h2 data-t="settings"></h2>
+      <label data-t="timeLimit"></label>
+      <div class="seg" id="setTime"></div>
+      <label data-t="scen"></label>
+      <div class="seg" id="setScn"></div>
+      <label data-t="screen2"></label>
+      <p data-t="screen2Txt"></p>
+      <div class="row spread">
+        <button type="button" id="resetLb" data-t="resetBoard"></button>
+        <button type="button" class="primary" id="setDone" data-t="done"></button>
+      </div>
+    </div>
+  </div>
+
+  <button class="gear" id="gearBtn" type="button" data-t="settings"></button>
+</div>
+
+<script>
+window.__startGame=(function(){
+const LOGO='data:image/png;base64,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';
+document.querySelectorAll('img.logo').forEach(i=>i.src=LOGO);
+/* ================= text ================= */
+const T={
+en:{title:'Power Down Challenge',tag:'The grid needs help. Switch off the right devices to bring the load under the target before time runs out.',name:'Your name',namePh:'Type your name',nameErr:'Enter your name to start',start:'Start',top:'Top players',noScores:'No scores yet. Be the first!',players:n=>n+' players',
+scenario:'Scenario',startLoad:'Starting load',target:'Target',now:'Current load',time:'Seconds',keep:'Must stay on',go:'Go',tapHint:'Tap a device to switch it off or on',confirm:'Confirm',reset:'Undo all',
+over:w=>'Cut '+w+' more to reach the target',reached:'Target reached. Tap Confirm!',essToast:n=>n+' must stay on!',
+win:'Well done!',lose:'Time is up',eyeWin:'Target reached',eyeLose:'Challenge over',score:'Score',rank:'Rank',
+b_base:'Target reached',b_time:'Time bonus',b_eff:'Smart choice bonus',b_ess:'Essential devices switched off',b_prog:'Progress toward target',
+best:(n,list)=>'Fewest switches: '+n+' devices — '+list+'.',you:n=>'You switched off '+n+'.',
+next:'Next player',settings:'Settings',timeLimit:'Time limit',scen:'Scenario',random:'Random',resetBoard:'Reset leaderboard',sure:'Tap again to clear all scores',done:'Done',
+boardTitle:'Power Down Challenge',screen2:'Leaderboard screen',screen2Txt:'Open this same file in a second window and add #board to the end of the address. It updates by itself after every player.',keepTag:'KEEP ON',off:'OFF',lang:'العربية'},
+ar:{title:'تحدي خفض الأحمال',tag:'الشبكة تحتاج مساعدتك. اطفئ الأجهزة الصحيحة حتى ينزل الحمل تحت الهدف قبل انتهاء الوقت.',name:'اسمك',namePh:'اكتب اسمك',nameErr:'اكتب اسمك عشان تبدأ',start:'ابدأ',top:'أفضل اللاعبين',noScores:'ما في نتائج للحين. كن الأول!',players:n=>n+' لاعب',
+scenario:'السيناريو',startLoad:'الحمل الحالي',target:'الهدف',now:'الحمل الآن',time:'ثانية',keep:'لازم تبقى شغالة',go:'يلا',tapHint:'اضغط على أي جهاز عشان تطفيه أو تشغله',confirm:'تأكيد',reset:'تراجع عن الكل',
+over:w=>'باقي '+w+' عشان توصل للهدف',reached:'وصلت للهدف. اضغط تأكيد!',essToast:n=>n+' لازم يبقى شغال!',
+win:'أحسنت!',lose:'انتهى الوقت',eyeWin:'وصلت للهدف',eyeLose:'انتهى التحدي',score:'النقاط',rank:'الترتيب',
+b_base:'الوصول للهدف',b_time:'مكافأة الوقت',b_eff:'مكافأة الاختيار الذكي',b_ess:'أجهزة أساسية تم إطفاؤها',b_prog:'التقدم نحو الهدف',
+best:(n,list)=>'أقل عدد ممكن: '+n+' أجهزة — '+list+'.',you:n=>'انت طفيت '+n+'.',
+next:'اللاعب التالي',settings:'الإعدادات',timeLimit:'مدة التحدي',scen:'السيناريو',random:'عشوائي',resetBoard:'مسح لوحة النتائج',sure:'اضغط مرة ثانية لمسح كل النتائج',done:'تم',
+boardTitle:'تحدي خفض الأحمال',screen2:'شاشة النتائج',screen2Txt:'افتح نفس الملف في نافذة ثانية وأضف ‎#board‎ في آخر العنوان. تتحدث تلقائيًا بعد كل لاعب.',keepTag:'لازم تبقى',off:'مطفي',lang:'English'}
+};
+let lang='en';
+const t=k=>T[lang][k];
+const fmt=w=>Math.round(w).toLocaleString('en-US')+' W';
+
+/* ================= devices & scenarios ================= */
+const DEV={
+ ac2:['Living room AC (2 ton)','مكيف الصالة (2 طن)',2400,'ac'], ac:['Bedroom AC (1.5 ton)','مكيف غرفة النوم (1.5 طن)',1800,'ac'],
+ heater:['Water heater','سخان الماء',2500,'heater'], oven:['Electric oven','فرن كهربائي',2400,'oven'], micro:['Microwave','مايكروويف',1200,'micro'],
+ kettle:['Kettle','غلاية',2000,'kettle'], fridge:['Fridge','ثلاجة',180,'fridge'], freezer:['Freezer','فريزر',250,'freezer'],
+ washer:['Washing machine','غسالة ملابس',500,'washer'], dryer:['Clothes dryer','نشافة ملابس',2500,'dryer'], iron:['Iron','مكواة',1200,'iron'],
+ tv:['TV 65″','تلفزيون 65″',150,'tv'], console:['Game console','جهاز ألعاب',200,'console'], pc:['Desktop PC','كمبيوتر مكتبي',350,'pc'],
+ lights:['LED lights','إنارة LED',80,'lights'], chand:['Chandelier','ثريا',450,'chand'], router:['Wi-Fi router','راوتر واي فاي',15,'router'],
+ cctv:['CCTV system','نظام الكاميرات',60,'cctv'], server:['Server rack','خوادم الشبكة',900,'server'], coffee:['Coffee machine','مكينة قهوة',1400,'coffee'],
+ printer:['Laser printer','طابعة ليزر',500,'printer'], ev:['EV charger','شاحن سيارة كهربائية',7400,'ev'], pump:['Water pump','مضخة ماء',750,'pump'],
+ pool:['Pool pump','مضخة المسبح',1100,'pool'], fan:['Misting fan','مروحة رذاذ',300,'fan'], hair:['Hair dryer','سشوار',1800,'hair'],
+ dish:['Dishwasher','غسالة صحون',1800,'dish'], toaster:['Toaster','محمصة خبز',900,'toaster'], speaker:['Sound system','نظام صوت',250,'speaker'],
+ water:['Water dispenser','برادة ماء',500,'water'], projector:['Projector','بروجكتر',300,'projector']
+};
+const SCN=[
+ {id:'home',en:'Summer night at home',ar:'ليلة صيفية في البيت',target:4000,
+  enT:'It is 46 °C outside and the grid is under pressure. Bring the house down to 4,000 W, but keep the living room cool and the food cold.',
+  arT:'الحرارة برا 46 درجة والشبكة تحت ضغط. نزّل حمل البيت إلى 4,000 واط، بس خل الصالة باردة والأكل في الثلاجة.',
+  keep:['ac2','fridge','router'],dev:['ac2','ac','heater','oven','kettle','fridge','tv','console','washer','iron','router','lights']},
+ {id:'office',en:'Office after hours',ar:'المكتب بعد الدوام',target:1500,
+  enT:'Everyone went home but the office is still drawing power. Get it under 1,500 W without touching the servers or security.',
+  arT:'الكل راح البيت بس المكتب للحين يسحب كهرباء. نزّله تحت 1,500 واط بدون ما تلمس الخوادم أو الأمن.',
+  keep:['server','cctv','router'],dev:[['ac2','Office AC (2 ton)','مكيف المكتب (2 طن)'],['ac','Meeting room AC','مكيف غرفة الاجتماعات'],'coffee','printer',['pc','PC 1','كمبيوتر 1'],['pc','PC 2','كمبيوتر 2'],['pc','PC 3','كمبيوتر 3'],'kettle','lights','server','cctv','router']},
+ {id:'diwaniya',en:'Diwaniya night',ar:'ليلة الديوانية',target:5500,
+  enT:'Guests are arriving. Bring the diwaniya down to 5,500 W, but the main AC stays on and the tea must be ready.',
+  arT:'الضيوف واصلين. نزّل حمل الديوانية إلى 5,500 واط، بس المكيف الرئيسي يبقى شغال والشاي لازم يكون جاهز.',
+  keep:['ac2','kettle'],dev:[['ac2','Main diwaniya AC','المكيف الرئيسي'],['ac2','Second AC (2 ton)','المكيف الثاني (2 طن)'],'chand','tv','speaker',['coffee','Arabic coffee maker','مكينة القهوة العربية',1000],'water','fridge','kettle','lights','projector','fan']},
+ {id:'villa',en:'Villa with an electric car',ar:'فيلا مع سيارة كهربائية',target:7000,
+  enT:'The car is charging while everything else is running. Get the villa under 7,000 W. Security, internet, food and the master bedroom stay on.',
+  arT:'السيارة تشحن وكل شي شغال. نزّل حمل الفيلا تحت 7,000 واط. الأمن والإنترنت والأكل وغرفة النوم الرئيسية لازم تبقى.',
+  keep:['fridge','cctv','router','ac'],dev:['ev','pool',['ac2','Living room AC','مكيف الصالة'],['ac','Master bedroom AC','مكيف الغرفة الرئيسية'],['ac','Kids room AC','مكيف غرفة الأطفال'],'heater','dryer','dish','fridge','cctv','router','tv']},
+ {id:'kitchen',en:'Kitchen rush hour',ar:'زحمة المطبخ',target:3000,
+  enT:'Dinner is in the oven and must finish. Bring the kitchen down to 3,000 W without spoiling the food in the fridge and freezer.',
+  arT:'العشا في الفرن ولازم يخلص. نزّل حمل المطبخ إلى 3,000 واط بدون ما يخرب الأكل في الثلاجة والفريزر.',
+  keep:['oven','fridge','freezer'],dev:['oven','micro','kettle','dish','coffee','toaster','fridge','freezer',['ac','Kitchen AC','مكيف المطبخ'],'lights','water']},
+ {id:'site',en:'Desert site office',ar:'مكتب موقع في الصحراء',target:3500,
+  enT:'A site office running on a generator. Get it under 3,500 W. The main AC, cameras and network must stay on.',
+  arT:'مكتب موقع شغال على مولد. نزّله تحت 3,500 واط. المكيف الرئيسي والكاميرات والشبكة لازم تبقى شغالة.',
+  keep:['ac2','cctv','router'],dev:[['ac2','Site office AC','مكيف المكتب'],['ac','Store room AC','مكيف المخزن'],['heater','Small water heater','سخان صغير',1500],'kettle','micro',['pc','PC 1','كمبيوتر 1'],['pc','PC 2','كمبيوتر 2'],'printer','fridge','cctv','router','lights']},
+ {id:'peak',en:'Peak-load alert',ar:'تنبيه ذروة الأحمال',target:3000,
+  enT:'The ministry asks every home to cut load at peak time. Bring the apartment down to 3,000 W. The baby room stays cool.',
+  arT:'الوزارة تطلب من كل بيت يخفف الحمل وقت الذروة. نزّل حمل الشقة إلى 3,000 واط. غرفة البيبي لازم تبقى باردة.',
+  keep:['ac','fridge','router'],dev:[['ac2','Living room AC','مكيف الصالة'],['ac','Baby room AC','مكيف غرفة البيبي'],['ac','Guest room AC','مكيف غرفة الضيوف'],'heater','washer','dryer','iron','hair','tv','console','fridge','router']},
+ {id:'morning',en:'School-morning rush',ar:'زحمة الصباح',target:4500,
+  enT:'Everyone is getting ready at once and the breaker is about to trip. Get the house under 4,500 W. Lights, fridge and internet stay on.',
+  arT:'الكل يتجهز بنفس الوقت والقاطع بيطيح. نزّل حمل البيت تحت 4,500 واط. الإنارة والثلاجة والإنترنت تبقى شغالة.',
+  keep:['fridge','router','lights'],dev:['hair','iron','kettle','coffee','toaster','micro','heater','ac2','tv','fridge','router','lights']}
+];
+/* expand scenarios: each device gets key, name, watts, model, essential */
+function build(s){
+  const keepUsed={};
+  return s.dev.map((d,i)=>{const k=Array.isArray(d)?d[0]:d, base=DEV[k];
+    const en=Array.isArray(d)&&d[1]?d[1]:base[0], ar=Array.isArray(d)&&d[2]?d[2]:base[1], w=Array.isArray(d)&&d[3]?d[3]:base[2];
+    let ess=false;if(s.keep.includes(k)&&!keepUsed[k]){ess=true;keepUsed[k]=true;}
+    return{i,k,en,ar,w,m:base[3],ess,on:true};});
+}
+function bestRoute(devs,target){
+  const total=devs.reduce((a,d)=>a+d.w,0), need=total-target;
+  const pool=devs.filter(d=>!d.ess).sort((a,b)=>b.w-a.w), pick=[];let cut=0;
+  for(const d of pool){if(cut>=need)break;pick.push(d);cut+=d.w;}
+  return pick;
+}
+
+/* ================= storage ================= */
+const KEY='lk-powerdown-v1', SKEY='lk-powerdown-settings-v1';
+function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+let scores=load(KEY,[]);
+let settings=Object.assign({time:60,scn:'random',bag:[]},load(SKEY,{}));
+
+/* ================= 3D ================= */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c1413);scene.fog=new THREE.Fog(0x0c1413,14,30);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,80);
+scene.add(new THREE.HemisphereLight(0xdfeee9,0x1a2a27,0.75));
+const key=new THREE.DirectionalLight(0xffffff,0.85);key.position.set(5,10,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(key);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(16,64),new THREE.MeshStandardMaterial({color:0x15211f,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(30,30,0x22413b,0x1a2e2b);grid.position.y=0.002;scene.add(grid);
+
+const stage=new THREE.Group();scene.add(stage);
+let devs=[], units=[], hits=[], spinners=[];
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55},o||{}));
+function labelTex(d){
+  const c=document.createElement('canvas');c.width=512;c.height=220;const x=c.getContext('2d');
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
+  const draw=()=>{x.clearRect(0,0,512,220);
+    x.fillStyle=d.on?'rgba(12,20,19,.88)':'rgba(12,20,19,.7)';rr(6,6,500,d.ess?208:168,26);x.fill();
+    x.lineWidth=4;x.strokeStyle=d.on?(d.w>=1500?'#ef6a5a':d.w>=500?'#f0b44c':'#6fd39a'):'#3a4b48';x.stroke();
+    x.textAlign='center';x.textBaseline='middle';
+    x.fillStyle=d.on?'#eaf2ef':'#6f8580';x.font=`600 ${lang==='ar'?40:38}px Figtree, "IBM Plex Sans Arabic", sans-serif`;
+    let name=lang==='ar'?d.ar:d.en;while(x.measureText(name).width>470&&name.length>4)name=name.slice(0,-2)+'…';
+    x.fillText(name,256,58);
+    x.font='700 54px "JetBrains Mono", monospace';x.fillStyle=d.on?'#eaf2ef':'#6f8580';
+    x.fillText(d.on?fmt(d.w):t('off'),256,124);
+    if(d.ess){x.fillStyle='#f0b44c';rr(126,166,260,36,18);x.fill();x.fillStyle='#1a1408';x.font='700 24px Figtree, "IBM Plex Sans Arabic", sans-serif';x.fillText(t('keepTag'),256,185);}
+    tex.needsUpdate=true;};
+  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;draw();
+  return{tex,draw};
+}
+
+/* ---------- procedural device models ---------- */
+function model(kind,g,glow,onlyOn){
+  const b=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
+  const cy=(r,h,m,x,y,z,rx,rz)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;o.castShadow=true;g.add(o);return o;};
+  const sp=(r,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+  const G=c=>{const m=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.5,roughness:.3});glow.push(m);return m;};
+  const W=M(0xf1f2ef),D=M(0x23272a,{roughness:.35,metalness:.3}),S=M(0xb9bec2,{metalness:.6,roughness:.3}),WD=M(0xb08a62),GR=M(0x8b9497);
+  const table=(h)=>{h=h||0.55;b(0.85,0.04,0.55,WD,0,h,0);[[-.37,-.22],[.37,-.22],[-.37,.22],[.37,.22]].forEach(p=>b(0.04,h,0.04,D,p[0],h/2,p[1]));return h+0.02;};
+  switch(kind){
+    case'ac':{b(1.2,1.2,0.06,GR,0,0.6,-0.32);b(1.0,0.3,0.25,W,0,0.95,-0.17);b(0.9,0.03,0.02,D,0,0.83,-0.04);b(0.18,0.025,0.01,G(0x6ec8ff),0.32,1.02,-0.04);
+      const f=M(0x9fdcff,{transparent:true,opacity:.35,emissive:0x6ec8ff,emissiveIntensity:.6});[0,1,2].forEach(i=>{const o=b(0.8,0.012,0.06,f,0,0.72-i*0.12,0.05+i*0.09);onlyOn.push(o);});break;}
+    case'heater':{cy(0.28,0.95,W,0,0.52,0);cy(0.29,0.04,S,0,0.06,0);b(0.12,0.12,0.03,G(0xff6a3d),0,0.68,0.28);cy(0.03,0.3,S,-0.12,0.95+0.1,0);cy(0.03,0.3,S,0.12,0.95+0.1,0);break;}
+    case'oven':{b(0.8,0.8,0.6,D,0,0.4,0);b(0.58,0.32,0.01,G(0xff8a2a),0,0.42,0.301);[-0.25,-0.1,0.05,0.2].forEach(x=>cy(0.03,0.03,S,x,0.7,0.31,Math.PI/2));b(0.5,0.03,0.03,S,0,0.62,0.32);break;}
+    case'micro':{const y=table();b(0.62,0.36,0.42,S,0,y+0.18,0);b(0.38,0.24,0.01,G(0xffc06a),-0.08,y+0.18,0.211);b(0.1,0.06,0.01,G(0x6fd39a),0.22,y+0.26,0.211);break;}
+    case'kettle':{const y=table();cy(0.15,0.03,G(0x4fa8ff),0,y+0.015,0);const k=cy(0.13,0.3,W,0,y+0.18,0);b(0.04,0.22,0.12,W,-0.17,y+0.2,0);b(0.08,0.04,0.05,W,0.17,y+0.26,0);
+      const st=M(0xffffff,{transparent:true,opacity:.35});[0,1,2].forEach(i=>{const s=sp(0.04+i*0.015,st,0.02*i,y+0.42+i*0.1,0);onlyOn.push(s);});break;}
+    case'fridge':{b(0.66,1.4,0.6,S,0,0.7,0);b(0.67,0.012,0.61,D,0,0.95,0);b(0.03,0.42,0.04,D,0.26,1.18,0.32);b(0.03,0.35,0.04,D,0.26,0.6,0.32);b(0.12,0.07,0.01,G(0x6ec8ff),-0.15,1.15,0.301);break;}
+    case'freezer':{b(1.0,0.62,0.58,W,0,0.31,0);b(1.01,0.012,0.59,D,0,0.5,0);b(0.12,0.05,0.01,G(0x6ec8ff),0.35,0.42,0.291);break;}
+    case'washer':case'dryer':case'dish':{b(0.64,0.76,0.6,W,0,0.38,0);b(0.64,0.12,0.01,M(0xdfe3e2),0,0.68,0.301);b(0.14,0.04,0.01,G(0x6fd39a),0.15,0.68,0.307);
+      if(kind!=='dish'){cy(0.22,0.03,S,0,0.36,0.31,Math.PI/2);const gl=cy(0.17,0.02,G(kind==='washer'?0x5fd0ff:0xff9a4a),0,0.36,0.32,Math.PI/2);spinners.push({o:gl,ax:'y',sp:6,u:null});}
+      else b(0.5,0.04,0.01,G(0x6ec8ff),0,0.2,0.302);break;}
+    case'iron':{b(1.05,0.03,0.32,M(0x7fa6c9),0,0.72,0);const l1=b(0.03,0.85,0.03,D,0,0.36,0);l1.rotation.z=0.6;const l2=b(0.03,0.85,0.03,D,0,0.36,0);l2.rotation.z=-0.6;
+      b(0.24,0.1,0.13,W,0.15,0.8,0);b(0.25,0.015,0.14,G(0xff6a3d),0.15,0.745,0);break;}
+    case'tv':{b(0.9,0.3,0.36,WD,0,0.15,0);b(0.06,0.25,0.06,D,0,0.42,0);b(1.2,0.7,0.04,D,0,0.85,0);b(1.14,0.64,0.01,G(0x3d7dd6),0,0.85,0.021);break;}
+    case'console':{b(0.9,0.36,0.36,WD,0,0.18,0);b(0.34,0.07,0.26,W,0,0.4,0);b(0.22,0.01,0.01,G(0x5ab0ff),0,0.4,0.131);b(0.16,0.04,0.09,D,0.28,0.38,0.06);break;}
+    case'pc':{const y=table(0.72);b(0.56,0.34,0.03,D,0,y+0.3,-0.12);b(0.53,0.31,0.01,G(0x4a9fe0),0,y+0.3,-0.104);b(0.05,0.12,0.05,D,0,y+0.08,-0.12);b(0.36,0.015,0.12,D,0,y+0.01,0.08);
+      b(0.18,0.42,0.42,D,0.32,0.21,0.4);b(0.01,0.3,0.01,G(0x7cc3b2),0.32,0.21,0.611);break;}
+    case'lights':{[-0.45,0.45].forEach(x=>cy(0.02,1.35,D,x,0.675,0));b(1.0,0.03,0.03,D,0,1.35,0);[-0.28,0,0.28].forEach(x=>{cy(0.004,0.3,D,x,1.2,0);sp(0.08,G(0xfff1c8),x,1.02,0);});break;}
+    case'chand':{cy(0.025,1.5,D,-0.5,0.75,0);b(0.5,0.03,0.03,D,-0.25,1.5,0);cy(0.004,0.25,D,0,1.37,0);
+      const r=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.015,8,40),M(0xd4b26a,{metalness:.8,roughness:.3}));r.rotation.x=Math.PI/2;r.position.set(0,1.22,0);g.add(r);
+      for(let i=0;i<8;i++){const a=i/8*Math.PI*2;sp(0.045,G(0xffd79a),Math.cos(a)*0.28,1.26,Math.sin(a)*0.28);}sp(0.07,G(0xffe7b8),0,1.15,0);break;}
+    case'router':{const y=table(0.5);b(0.3,0.05,0.2,W,0,y+0.025,0);[-0.1,0,0.1].forEach(x=>cy(0.008,0.2,D,x,y+0.15,-0.08));[-0.08,-0.04,0,0.04].forEach(x=>b(0.015,0.01,0.01,G(0x6fd39a),x,y+0.03,0.101));break;}
+    case'cctv':{cy(0.03,1.1,W,0,0.55,0);b(0.04,0.04,0.22,W,0,1.1,0.1);sp(0.09,D,0,1.04,0.2);b(0.02,0.02,0.01,G(0xff4a3a),0,1.06,0.29);
+      b(0.4,0.07,0.3,D,0,0.035,0.25);[-0.1,0,0.1].forEach(x=>b(0.02,0.01,0.01,G(0x6fd39a),x,0.05,0.401));break;}
+    case'server':{b(0.62,1.45,0.7,D,0,0.725,0);for(let i=0;i<9;i++){b(0.46,0.012,0.01,G(i%3?0x6fd39a:0x5ab0ff),0,0.25+i*0.13,0.351);}break;}
+    case'coffee':{const y=table();b(0.32,0.44,0.34,D,0,y+0.22,0);b(0.1,0.05,0.01,G(0xffb04a),0,y+0.36,0.171);cy(0.045,0.08,W,0,y+0.08,0.12);break;}
+    case'printer':{b(0.72,0.5,0.56,GR,0,0.25,0);b(0.62,0.32,0.5,M(0xdfe2e0),0,0.66,0);b(0.4,0.02,0.25,W,0,0.83,0.05);b(0.14,0.06,0.01,G(0x6ec8ff),0.18,0.74,0.251);break;}
+    case'ev':{b(0.2,1.15,0.15,W,-0.52,0.575,-0.3);b(0.12,0.12,0.01,G(0x6fd39a),-0.52,0.9,-0.224);
+      const car=M(0x2f6f62,{metalness:.5,roughness:.35});b(0.95,0.24,0.48,car,0.12,0.24,0.12);b(0.52,0.2,0.42,M(0x1a2b2f,{metalness:.4,roughness:.15}),0.08,0.46,0.12);
+      [[-0.22,-0.12],[0.46,-0.12],[-0.22,0.36],[0.46,0.36]].forEach(p=>cy(0.1,0.06,D,p[0],0.1,p[1],Math.PI/2));
+      const cab=b(0.6,0.025,0.025,G(0x6fd39a),-0.2,0.5,-0.15);cab.rotation.z=-0.25;onlyOn.push(cab);break;}
+    case'pump':case'pool':{b(0.7,0.06,0.36,GR,0,0.03,0);cy(0.14,0.4,kind==='pool'?M(0x3a8fb0):M(0x4a6fa5),-0.1,0.2,0,0,Math.PI/2);cy(0.12,0.12,S,0.2,0.2,0,0,Math.PI/2);b(0.08,0.08,0.01,G(0x6fd39a),-0.1,0.3,0.15);
+      if(kind==='pool'){const wt=b(0.9,0.04,0.5,M(0x5fc8e8,{transparent:true,opacity:.7,emissive:0x2a8fb0,emissiveIntensity:.4}),0,0.02,-0.42);}break;}
+    case'fan':{cy(0.16,0.03,D,0,0.015,0);cy(0.02,1.05,S,0,0.53,0);b(0.12,0.12,0.18,D,0,1.08,0);const hub=new THREE.Group();hub.position.set(0,1.08,0.12);g.add(hub);
+      for(let i=0;i<3;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.26,0.01),M(0xdfe3e2));bl.position.y=0.13;const a=new THREE.Group();a.rotation.z=i*Math.PI*2/3;a.add(bl);hub.add(a);}
+      spinners.push({o:hub,ax:'z',sp:14});const m=sp(0.03,G(0x6ec8ff),0,1.08,0.14);break;}
+    case'hair':{const y=table();cy(0.07,0.22,D,0,y+0.12,0,0,Math.PI/2);b(0.05,0.2,0.05,D,-0.04,y+0.04,0);cy(0.05,0.01,G(0xff6a3d),0.115,y+0.12,0,0,Math.PI/2);break;}
+    case'toaster':{const y=table();b(0.32,0.2,0.2,S,0,y+0.1,0);[-0.05,0.05].forEach(z=>b(0.22,0.01,0.03,G(0xff8a2a),0,y+0.205,z));break;}
+    case'speaker':{[-0.32,0.32].forEach(x=>{b(0.26,0.95,0.26,D,x,0.475,0);cy(0.08,0.01,G(0x5ab0ff),x,0.7,0.131,Math.PI/2);cy(0.05,0.01,G(0x5ab0ff),x,0.3,0.131,Math.PI/2);});break;}
+    case'water':{b(0.34,1.0,0.34,W,0,0.5,0);cy(0.14,0.38,M(0x6fb8e8,{transparent:true,opacity:.6}),0,1.19,0);b(0.04,0.04,0.02,G(0x4fa8ff),-0.06,0.75,0.18);b(0.04,0.04,0.02,G(0xff6a3d),0.06,0.75,0.18);break;}
+    case'projector':{const y=table();b(0.34,0.13,0.3,W,0,y+0.065,0);cy(0.05,0.03,G(0xffffff),0,y+0.065,0.16,Math.PI/2);
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(0.35,1.0,24,1,true),new THREE.MeshBasicMaterial({color:0xfff6e0,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));
+      cone.rotation.x=-Math.PI/2;cone.position.set(0,y+0.065,0.68);g.add(cone);onlyOn.push(cone);break;}
+    default:b(0.6,0.6,0.6,W,0,0.3,0);
+  }
+}
+function clearStage(){while(stage.children.length){const c=stage.children.pop();c.traverse(o=>{if(o.geometry)o.geometry.dispose();});}units=[];hits=[];spinners=[];}
+function layout(n){const asp=camera.aspect, cols=asp<0.8?3:4, rows=Math.ceil(n/cols), sx=1.75, sz=1.85;
+  return{cols,rows,pos:i=>{const r=Math.floor(i/cols), c=i%cols, inRow=Math.min(cols,n-r*cols);return[(c-(inRow-1)/2)*sx,(r-(rows-1)/2)*sz];}};}
+function buildStage(list){
+  clearStage();devs=list;
+  const L=layout(list.length);
+  list.forEach((d,i)=>{
+    const g=new THREE.Group();const [x,z]=L.pos(i);g.position.set(x,0,z);stage.add(g);
+    const pedM=new THREE.MeshStandardMaterial({color:0x22332f,roughness:.6});
+    const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.78,0.82,0.1,48),pedM);ped.position.y=0.05;ped.receiveShadow=true;g.add(ped);
+    const ringM=new THREE.MeshStandardMaterial({color:0x6fd39a,emissive:0x6fd39a,emissiveIntensity:1.2});
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.8,0.022,8,64),ringM);ring.rotation.x=Math.PI/2;ring.position.y=0.1;g.add(ring);
+    const body=new THREE.Group();body.position.y=0.1;g.add(body);
+    const glow=[],onlyOn=[];const before=spinners.length;
+    model(d.m,body,glow,onlyOn);
+    const mySpin=spinners.slice(before);
+    const bodyMats=[];body.traverse(o=>{if(o.isMesh&&o.material&&!glow.includes(o.material)&&o.material.color&&!bodyMats.includes(o.material)){o.material=o.material.clone();bodyMats.push(o.material);}});
+    bodyMats.forEach(m=>m.userData.c0=m.color.clone());
+    const lab=labelTex(d);
+    const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:lab.tex,depthTest:false,transparent:true}));spr.scale.set(1.5,0.645,1);spr.renderOrder=10;
+    const bb=new THREE.Box3().setFromObject(body);spr.position.set(0,bb.max.y+0.42,0);g.add(spr);
+    const hit=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,Math.max(1.2,bb.max.y+0.6),16),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=hit.geometry.parameters.height/2;hit.userData.i=i;g.add(hit);hits.push(hit);
+    spr.userData.i=i;hits.push(spr);
+    units.push({d,g,ringM,glow,onlyOn,bodyMats,lab,spin:mySpin,pop:0,shake:0});
+    apply(i,true);
+  });
+  fit(L);
+}
+const grey=new THREE.Color(0x3a4442);
+function apply(i,quiet){
+  const u=units[i],d=u.d,on=d.on;
+  u.glow.forEach(m=>m.emissiveIntensity=on?1.5:0);
+  u.onlyOn.forEach(o=>o.visible=on);
+  u.bodyMats.forEach(m=>{m.color.copy(m.userData.c0);if(!on)m.color.lerp(grey,0.55);});
+  const c=on?(d.w>=1500?0xef6a5a:d.w>=500?0xf0b44c:0x6fd39a):0x34403e;
+  u.ringM.color.setHex(c);u.ringM.emissive.setHex(c);u.ringM.emissiveIntensity=on?1.3:0.1;
+  u.lab.draw();if(!quiet)u.pop=1;
+}
+const camTarget=new THREE.Vector3();let camBase=new THREE.Vector3();
+function fit(L){
+  const w=L.cols*1.75+0.6, dpt=L.rows*1.85+0.4, vf=THREE.MathUtils.degToRad(camera.fov), hf=2*Math.atan(Math.tan(vf/2)*camera.aspect);
+  const el=THREE.MathUtils.degToRad(52);
+  const dW=(w/2)/Math.tan(hf/2), dH=(dpt*Math.sin(el)+1.8*Math.cos(el))/2/Math.tan(vf/2);
+  const portrait=camera.aspect<1;
+  const dist=Math.max(dW,dH)*(portrait?1.12:1.18)+1.2;
+  camTarget.set(0,0.55,portrait?0.1:0.35);
+  camBase.set(0,Math.sin(el)*dist,Math.cos(el)*dist).add(camTarget);
+}
+function resize(){const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();
+  if(devs.length){const L=layout(devs.length);units.forEach((u,i)=>{const [x,z]=L.pos(i);u.g.position.x=x;u.g.position.z=z;});fit(L);}}
+new ResizeObserver(resize).observe(canvas);
+
+/* picking */
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();let downAt=null;
+canvas.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];});
+canvas.addEventListener('pointerup',e=>{if(!downAt||state!=='play')return;if(Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>18)return;
+  const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ptr,camera);
+  const hit=ray.intersectObjects(hits,false)[0];if(hit)toggle(hit.object.userData.i);});
+
+/* ================= sound ================= */
+let ac=null;
+function beep(f,d,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+
+/* ================= game flow ================= */
+const $=id=>document.getElementById(id);
+let state='start', cur=null, player='', tLeft=60, tEnd=0, startLoad=0, shown=0;
+function load_(){return devs.reduce((a,d)=>a+(d.on?d.w:0),0);}
+function show(id){['sStart','sBrief','sResult','sBoard','sSettings'].forEach(s=>$(s).hidden=s!==id);$('hud').hidden=id!==null&&id!=='hud';if(id==='hud')$('hud').hidden=false;
+  $('gearBtn').hidden=id!=='sStart';$('langBtn').hidden=!(id==='sStart'||id==='sBoard');}
+function pickScenario(){
+  if(settings.scn!=='random')return SCN.find(s=>s.id===settings.scn)||SCN[0];
+  let bag=(settings.bag||[]).filter(id=>SCN.some(s=>s.id===id));
+  if(!bag.length){bag=SCN.map(s=>s.id);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}}
+  const id=bag.shift();settings.bag=bag;save(SKEY,settings);return SCN.find(s=>s.id===id);
+}
+function keepNames(){return devs.filter(d=>d.ess).map(d=>lang==='ar'?d.ar:d.en);}
+function chips(el){el.innerHTML='';keepNames().forEach(n=>{const s=document.createElement('span');s.className='chip';s.textContent=n;el.appendChild(s);});}
+function brief(){
+  cur=pickScenario();buildStage(build(cur));startLoad=load_();
+  $('bTitle').textContent=lang==='ar'?cur.ar:cur.en;$('bText').textContent=lang==='ar'?cur.arT:cur.enT;
+  $('bStart').textContent=fmt(startLoad);$('bTarget').textContent='≤ '+fmt(cur.target);$('bTime').textContent=settings.time;chips($('bKeep'));
+  state='brief';show('sBrief');
+}
+function go(){
+  show(null);$('hud').hidden=true;state='count';let n=3;const c=$('count');c.hidden=false;c.textContent=n;beep(520,.15);
+  const iv=setInterval(()=>{n--;if(n>0){c.textContent=n;beep(520,.15);}else{clearInterval(iv);c.hidden=true;beep(880,.25);startPlay();}},800);
+}
+function startPlay(){
+  $('hScn').textContent=lang==='ar'?cur.ar:cur.en;chips($('hKeep'));$('hTarget').textContent='≤ '+fmt(cur.target);
+  tLeft=settings.time;tEnd=performance.now()+settings.time*1000;shown=load_();state='play';show('hud');hud();
+}
+function toggle(i){
+  const d=devs[i];d.on=!d.on;apply(i);
+  if(!d.on&&d.ess){const tt=$('toast');tt.textContent=T[lang].essToast(lang==='ar'?d.ar:d.en);tt.classList.add('show');clearTimeout(tt._h);tt._h=setTimeout(()=>tt.classList.remove('show'),1600);units[i].shake=1;beep(180,.3,'square');}
+  else beep(d.on?660:330,.12,'triangle');
+  hud();
+}
+function hud(){
+  const L=load_(), tg=cur.target, ok=L<=tg;
+  $('hTarget').textContent='≤ '+fmt(tg);
+  const pct=Math.min(100,L/startLoad*100);$('hBar').style.width=pct+'%';$('hBar').style.background=ok?'var(--green)':(L-tg<1500?'var(--amber)':'var(--red)');
+  $('hMark').style.insetInlineStart=(tg/startLoad*100)+'%';
+  $('hStatus').textContent=ok?t('reached'):T[lang].over(fmt(L-tg));$('hStatus').style.color=ok?'var(--green)':'var(--muted)';
+  $('confirmBtn').disabled=!ok;
+}
+function finish(success){
+  if(state!=='play')return;state='result';
+  const L=load_(), essOff=devs.filter(d=>d.ess&&!d.on), offN=devs.filter(d=>!d.ess&&!d.on).length;
+  const best=bestRoute(devs,cur.target), secs=Math.max(0,Math.ceil(tLeft));
+  const rows=[];let score;
+  if(success){const base=500, tb=secs*10, eff=Math.max(0,300-100*Math.max(0,offN-best.length)), pen=essOff.length*300;
+    score=Math.max(0,base+tb+eff-pen);rows.push([t('b_base'),base],[t('b_time'),tb],[t('b_eff'),eff]);if(pen)rows.push([t('b_ess'),-pen]);}
+  else{const prog=Math.max(0,Math.min(1,(startLoad-L)/(startLoad-cur.target))), pts=Math.round(300*prog), pen=essOff.length*300;
+    score=Math.max(0,pts-pen);rows.push([t('b_prog'),pts]);if(pen)rows.push([t('b_ess'),-pen]);}
+  const rec={name:player,score,scn:cur.id,ok:success,ts:Date.now()};
+  scores=load(KEY,[]);scores.push(rec);save(KEY,scores);
+  const sorted=scores.slice().sort((a,b)=>b.score-a.score||a.ts-b.ts), rank=sorted.indexOf(sorted.find(s=>s.ts===rec.ts&&s.name===rec.name))+1;
+  $('rEyebrow').textContent=success?t('eyeWin'):t('eyeLose');$('rTitle').textContent=(success?t('win'):t('lose'))+' '+player;
+  $('rScore').textContent=score;$('rRank').textContent='#'+rank;
+  $('rBrk').innerHTML='';rows.forEach(r=>{const d=document.createElement('div');d.innerHTML='<span></span><b></b>';d.children[0].textContent=r[0];d.children[1].textContent=(r[1]>0?'+':'')+r[1];$('rBrk').appendChild(d);});
+  const nm=d=>lang==='ar'?d.ar:d.en;
+  $('rBest').textContent=T[lang].best(best.length,best.map(nm).join(lang==='ar'?'، ':', '))+' '+T[lang].you(offN);
+  renderLb($('lbResult'),5,rec.ts);
+  beep(success?880:220,.4,success?'sine':'sawtooth');
+  show('sResult');
+}
+$('confirmBtn').onclick=()=>finish(true);
+$('undoBtn').onclick=()=>{devs.forEach((d,i)=>{if(!d.on){d.on=true;apply(i);}});hud();};
+$('startBtn').onclick=()=>{const n=$('pname').value.trim();if(!n){$('nameErr').textContent=t('nameErr');$('pname').focus();return;}player=n;brief();};
+$('pname').addEventListener('input',()=>$('nameErr').textContent='');
+$('pname').addEventListener('keydown',e=>{if(e.key==='Enter')$('startBtn').click();});
+$('goBtn').onclick=go;
+$('nextBtn').onclick=()=>{$('pname').value='';attract();};
+
+/* leaderboard */
+function renderLb(el,n,meTs){
+  const list=load(KEY,[]).slice().sort((a,b)=>b.score-a.score||a.ts-b.ts).slice(0,n);el.innerHTML='';
+  if(!list.length){const li=document.createElement('li');li.style.gridTemplateColumns='1fr';li.textContent=t('noScores');el.appendChild(li);return;}
+  list.forEach(s=>{const li=document.createElement('li');if(s.ts===meTs)li.className='me';const sc=SCN.find(x=>x.id===s.scn);
+    li.innerHTML='<span class="nm"></span><span class="sc"></span>';li.children[0].textContent=s.name;const sm=document.createElement('small');sm.textContent=sc?(lang==='ar'?sc.ar:sc.en):'';li.children[0].appendChild(sm);li.children[1].textContent=s.score;el.appendChild(li);});
+  const cnt=load(KEY,[]).length;['countPlayers','countPlayers2'].forEach(id=>$(id).textContent=cnt?T[lang].players(cnt):'');
+}
+
+/* settings */
+function renderSettings(){
+  const st=$('setTime');st.innerHTML='';[45,60,90].forEach(v=>{const b=document.createElement('button');b.type='button';b.textContent=v+(lang==='ar'?' ث':' s');b.setAttribute('aria-pressed',settings.time===v);b.onclick=()=>{settings.time=v;save(SKEY,settings);renderSettings();};st.appendChild(b);});
+  const ss=$('setScn');ss.innerHTML='';[{id:'random',en:T.en.random,ar:T.ar.random}].concat(SCN).forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=lang==='ar'?s.ar:s.en;b.setAttribute('aria-pressed',settings.scn===s.id);b.onclick=()=>{settings.scn=s.id;save(SKEY,settings);renderSettings();};ss.appendChild(b);});
+}
+let armed=false;
+$('resetLb').onclick=()=>{if(!armed){armed=true;$('resetLb').textContent=t('sure');$('resetLb').style.borderColor='var(--red)';setTimeout(()=>{armed=false;$('resetLb').textContent=t('resetBoard');$('resetLb').style.borderColor='';},4000);return;}
+  scores=[];save(KEY,[]);armed=false;$('resetLb').textContent=t('resetBoard');$('resetLb').style.borderColor='';renderLb($('lbStart'),5);};
+$('gearBtn').onclick=()=>{renderSettings();show('sSettings');};
+$('setDone').onclick=()=>{renderLb($('lbStart'),5);show('sStart');};
+
+/* language */
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(el=>{const v=T[lang][el.dataset.t];if(typeof v==='string')el.textContent=v;});
+  $('pname').placeholder=t('namePh');$('langBtn').textContent=t('lang');
+  units.forEach(u=>u.lab.draw());renderLb($('lbStart'),5);renderLb($('lbBoard'),10);
+  try{localStorage.setItem('lk-powerdown-lang',lang);}catch(e){}
+}
+$('langBtn').onclick=()=>{lang=lang==='en'?'ar':'en';applyLang();};
+try{const l=localStorage.getItem('lk-powerdown-lang');if(l==='ar'||l==='en')lang=l;}catch(e){}
+
+/* attract mode */
+function attract(){state='start';const s=SCN[Math.floor(Math.random()*SCN.length)];buildStage(build(s));renderLb($('lbStart'),5);show('sStart');}
+
+/* board-only mode for the second screen */
+const boardMode=location.hash==='#board';
+if(boardMode){state='board';buildStage(build(SCN[0]));show('sBoard');renderLb($('lbBoard'),10);
+  window.addEventListener('storage',e=>{if(e.key===KEY)renderLb($('lbBoard'),10);});setInterval(()=>renderLb($('lbBoard'),10),5000);}
+else attract();
+applyLang();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>units.forEach(u=>u.lab.draw()));
+resize();
+
+/* ================= loop ================= */
+let last=performance.now();
+(function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  const idle=state!=='play'&&state!=='count'&&state!=='brief';
+  const sway=idle?Math.sin(now/4000)*0.9:0;
+  camera.position.set(camBase.x+sway,camBase.y,camBase.z);camera.lookAt(camTarget);
+  units.forEach(u=>{if(u.pop>0){u.pop=Math.max(0,u.pop-dt*3);const s=1+Math.sin(u.pop*Math.PI)*0.08;u.g.scale.set(s,s,s);}
+    if(u.shake>0){u.shake=Math.max(0,u.shake-dt*2);u.g.rotation.y=Math.sin(now/30)*0.08*u.shake;}else u.g.rotation.y=0;
+    if(u.d.on){u.spin.forEach(s=>{s.o.rotation[s.ax]+=dt*s.sp;});u.ringM.emissiveIntensity=1.0+Math.sin(now/400+u.d.i)*0.3;}});
+  if(state==='play'){tLeft=Math.max(0,(tEnd-now)/1000);const s=Math.ceil(tLeft);if($('hTime').textContent!==String(s)){$('hTime').textContent=s;if(s<=10&&s>0)beep(440,.06);}
+    $('hTimer').classList.toggle('low',tLeft<=10);
+    const L=load_();shown+=(L-shown)*Math.min(1,dt*10);$('hNow').textContent=fmt(shown);
+    if(tLeft<=0)finish(false);}
+  renderer.render(scene,camera);requestAnimationFrame(tick);
+})(performance.now());
+});
+</script>
+
+<script>
+(function(){var K='lk-three-r128',U='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+ function inject(code){var s=document.createElement('script');s.text=code;document.head.appendChild(s);window.__startGame();}
+ var c=null;try{c=localStorage.getItem(K);}catch(e){}
+ if(c){inject(c);return;}
+ fetch(U).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(tx){try{localStorage.setItem(K,tx);}catch(e){}inject(tx);})
+ .catch(function(){var s=document.createElement('script');s.src=U;s.onload=function(){window.__startGame();};
+   s.onerror=function(){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0c1413;color:#eaf2ef;font:600 20px sans-serif;padding:24px;text-align:center">Connect to the internet once and reload. After the first start the game also works offline.</div>');};
+   document.head.appendChild(s);});
+})();
+</script>
+</body>
+</html>
